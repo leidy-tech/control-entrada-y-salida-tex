@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Movimientos — Servicios Especiales</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700;800&family=Barlow:wght@300;400;500;600&family=Share+Tech+Mono&display=swap');
+
+:root {
+  --bg:#0d0f14; --bg2:#13161d; --bg3:#1a1e28; --surface:#1e2330; --surface2:#252b3a;
+  --border:#2e3548; --border2:#3a4258;
+  --accent:#e8a020; --accent2:#f0b840; --accent-dim:#e8a02022;
+  --green:#2ecc71; --red:#e74c3c; --blue:#3498db; --orange:#e67e22; --purple:#9b59b6;
+  --interno:#2ecc71; --interno-dim:#2ecc7118; --interno-bg:#2ecc7108;
+  --externo:#e67e22; --externo-dim:#e67e2218; --externo-bg:#e67e2208;
+  --text:#d4d8e8; --text2:#8892a8; --text3:#555f78;
+  --bd1:#e8a020; --bd1-dim:#e8a02022; --bd1-bg:#e8a02012;
+  --bd2:#3498db; --bd2-dim:#3498db22; --bd2-bg:#3498db12;
+  --gsheets:#34a853; --gsheets-dim:#34a85322; --gsheets-bg:#34a85312;
+  --mono:'Share Tech Mono',monospace; --sans:'Barlow',sans-serif; --cond:'Barlow Condensed',sans-serif;
+  --editable-border:#7c5cbf; --editable-bg:#1e1a30; --editable-glow:#7c5cbf33; --editable-label:#a78bde;
+}
+*,::before,::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;min-height:100vh;overflow-x:hidden}
+
+.app-header{background:var(--bg2);border-bottom:2px solid var(--accent);padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:58px;position:sticky;top:0;z-index:100}
+.logo{font-family:var(--cond);font-weight:800;font-size:22px;letter-spacing:3px;text-transform:uppercase;color:var(--accent)}
+.logo span{color:var(--text2);font-weight:300}
+.header-clock{font-family:var(--mono);font-size:15px;color:var(--accent);background:var(--accent-dim);padding:6px 14px;border:1px solid var(--accent);border-radius:3px}
+
+.tabs{display:flex;background:var(--bg2);border-bottom:1px solid var(--border);padding:0 24px;gap:4px;overflow-x:auto}
+.tab-btn{font-family:var(--cond);font-weight:600;font-size:13px;letter-spacing:2px;text-transform:uppercase;padding:13px 22px 11px;background:none;border:none;border-bottom:3px solid transparent;color:var(--text3);cursor:pointer;transition:all .2s;white-space:nowrap;flex-shrink:0}
+.tab-btn:hover{color:var(--text2)}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+.main{padding:24px;max-width:1400px;margin:0 auto}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:20px 22px;margin-bottom:16px}
+.card-title{font-family:var(--cond);font-weight:700;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:var(--accent);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.card-title::before{content:'';display:block;width:4px;height:14px;background:var(--accent);border-radius:2px}
+
+.legend-bar{display:flex;gap:20px;align-items:center;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:10px 18px;margin-bottom:16px;flex-wrap:wrap}
+.legend-item{display:flex;align-items:center;gap:7px;font-family:var(--cond);font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text2)}
+.legend-dot{width:12px;height:12px;border-radius:3px;flex-shrink:0;border:2px solid}
+.legend-dot.edit{background:var(--editable-bg);border-color:var(--editable-border)}
+.legend-dot.auto{background:var(--bg3);border-color:var(--border2);opacity:.6}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.col-span-2{grid-column:span 2}
+.col-span-3{grid-column:span 3}
+.col-span-4{grid-column:span 4}
+
+label{display:block;font-family:var(--cond);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text2);margin-bottom:6px}
+
+input[type=text][readonly],input[type=date][readonly],input[type=time][readonly]{
+  width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:4px;
+  color:var(--text);font-family:var(--sans);font-size:14px;padding:9px 12px;
+  outline:none;opacity:.65;cursor:default}
+
+input.field-edit,select.field-edit,textarea.field-edit{
+  width:100%;background:var(--editable-bg)!important;
+  border:2px solid var(--editable-border)!important;
+  border-radius:4px;color:var(--text);font-family:var(--sans);font-size:14px;
+  padding:9px 12px;outline:none;
+  transition:border-color .2s,box-shadow .2s,background .2s;
+  box-shadow:0 0 0 3px var(--editable-glow)}
+input.field-edit:focus,select.field-edit:focus,textarea.field-edit:focus{
+  border-color:#a78bde!important;box-shadow:0 0 0 4px #a78bde28!important;background:#221b38!important}
+input.field-edit::placeholder,textarea.field-edit::placeholder{color:#6a5a8a;font-style:italic}
+.lbl-edit{color:var(--editable-label)!important;font-weight:700!important}
+.lbl-edit::after{content:" ✏";font-size:9px;opacity:.7}
+select.field-edit option{background:var(--bg3)}
+input.auto-filled{border-color:var(--accent)!important;box-shadow:0 0 0 3px var(--accent-dim)!important}
+textarea{resize:vertical;min-height:80px}
+
+/* Google Sheets card */
+.gsheets-card{background:var(--surface);border:2px solid var(--gsheets);border-radius:6px;padding:20px 22px;margin-bottom:16px}
+.gsheets-card .card-title{color:var(--gsheets)}
+.gsheets-card .card-title::before{background:var(--gsheets)}
+.gsheets-status{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:4px;border:1px solid var(--border);background:var(--bg3);margin-bottom:12px}
+.gsheets-dot{width:10px;height:10px;border-radius:50%;background:var(--text3);flex-shrink:0;transition:all .3s}
+.gsheets-dot.loaded{background:var(--gsheets);box-shadow:0 0 8px var(--gsheets)}
+.gsheets-dot.loading{background:var(--accent);animation:pulse 1s infinite}
+.gsheets-dot.error{background:var(--red);box-shadow:0 0 8px var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+.cliente-selector{display:flex;gap:0;border:2px solid var(--border2);border-radius:6px;overflow:hidden;margin-bottom:16px}
+.cliente-opt{flex:1;padding:14px 20px;background:var(--bg3);color:var(--text3);font-family:var(--cond);font-weight:700;font-size:15px;letter-spacing:3px;text-transform:uppercase;cursor:pointer;border:none;text-align:center;transition:all .25s;display:flex;align-items:center;justify-content:center;gap:10px}
+.cliente-opt .opt-icon{font-size:18px}
+.cliente-opt .opt-sub{font-size:10px;font-weight:400;letter-spacing:1px;opacity:.6;display:block;margin-top:2px}
+.cliente-opt:first-child{border-right:2px solid var(--border2)}
+.cliente-opt.active-interno{background:var(--interno-dim);color:var(--interno);border-color:var(--interno)!important}
+.cliente-opt.active-externo{background:var(--externo-dim);color:var(--externo)}
+.cliente-opt:first-child.active-interno{border-right-color:var(--interno)!important}
+.cliente-opt:hover:not(.active-interno):not(.active-externo){background:var(--surface2);color:var(--text2)}
+
+.seccion-interno,.seccion-externo{display:none;animation:fadeIn .25s ease}
+.seccion-interno.visible,.seccion-externo.visible{display:block}
+.externo-card{background:var(--surface);border:2px solid var(--externo);border-radius:6px;padding:20px 22px;margin-bottom:16px}
+.externo-card .card-title{color:var(--externo)}
+.externo-card .card-title::before{background:var(--externo)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+
+.search-wrap{position:relative}
+.search-wrap input{padding-right:40px}
+.search-icon{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:16px;pointer-events:none}
+.ref-dropdown{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--bg2);border:1px solid var(--accent);border-radius:4px;z-index:200;max-height:320px;overflow-y:auto;display:none;box-shadow:0 8px 32px #0008}
+.ref-separator{padding:5px 14px 4px;font-family:var(--cond);font-size:10px;font-weight:700;letter-spacing:3px;text-transform:uppercase;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.ref-separator.sep-bd1{color:var(--bd1);background:var(--bd1-bg)}
+.ref-separator.sep-bd2{color:var(--bd2);background:var(--bd2-bg)}
+.ref-separator.sep-gs{color:var(--gsheets);background:var(--gsheets-bg)}
+.ref-separator .sep-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.sep-bd1 .sep-dot{background:var(--bd1)}
+.sep-bd2 .sep-dot{background:var(--bd2)}
+.sep-gs .sep-dot{background:var(--gsheets)}
+.ref-item{padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border);transition:background .15s;border-left:3px solid transparent}
+.ref-item:hover{background:var(--surface2)}
+.ref-item.from-bd1{border-left-color:var(--bd1)}
+.ref-item.from-bd2{border-left-color:var(--bd2)}
+.ref-item.from-gs{border-left-color:var(--gsheets)}
+.ref-item .ref-code{font-family:var(--mono);font-size:13px}
+.ref-item.from-bd1 .ref-code{color:var(--bd1)}
+.ref-item.from-bd2 .ref-code{color:var(--bd2)}
+.ref-item.from-gs .ref-code{color:var(--gsheets)}
+.ref-item .ref-name{font-size:12px;color:var(--text2);margin-top:2px}
+.ref-item .ref-source{font-family:var(--cond);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-top:3px}
+.ref-item.from-bd1 .ref-source{color:var(--bd1)}
+.ref-item.from-bd2 .ref-source{color:var(--bd2)}
+.ref-item.from-gs .ref-source{color:var(--gsheets)}
+.source-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:3px;font-family:var(--cond);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-top:4px}
+.source-chip.chip-bd1{background:var(--bd1-bg);border:1px solid var(--bd1);color:var(--bd1)}
+.source-chip.chip-bd2{background:var(--bd2-bg);border:1px solid var(--bd2);color:var(--bd2)}
+.source-chip.chip-gs{background:var(--gsheets-bg);border:1px solid var(--gsheets);color:var(--gsheets)}
+.chip-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}
+
+.tipo-btns{display:flex;gap:10px}
+.tipo-btn{flex:1;padding:10px;border-radius:4px;border:2px solid var(--border);background:var(--bg3);color:var(--text2);font-family:var(--cond);font-weight:700;font-size:14px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:all .2s;text-align:center}
+.tipo-btn.ingreso.active{border-color:var(--green);color:var(--green);background:#2ecc7118}
+.tipo-btn.salida.active{border-color:var(--red);color:var(--red);background:#e74c3c18}
+.tipo-btn:hover{border-color:var(--border2);color:var(--text)}
+
+.cantidad-costeo-wrap{display:flex;gap:8px;align-items:flex-end}
+.cantidad-costeo-wrap input{flex:1}
+.costeo-toggle{display:flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:9px 14px;cursor:pointer;transition:all .2s;user-select:none;white-space:nowrap;height:39px}
+.costeo-toggle input{display:none}
+.costeo-toggle .ck{width:16px;height:16px;border:2px solid var(--border2);border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:10px;transition:all .15s;flex-shrink:0}
+.costeo-toggle.checked{border-color:var(--blue);background:#3498db18}
+.costeo-toggle.checked .ck{border-color:var(--blue);background:var(--blue);color:#fff}
+.costeo-toggle .ck-label{font-family:var(--cond);font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--text2)}
+.costeo-toggle.checked .ck-label{color:var(--blue)}
+
+.piezas-grid{display:flex;flex-wrap:wrap;gap:8px}
+.pieza-check{display:flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:7px 12px;cursor:pointer;transition:all .2s;user-select:none}
+.pieza-check input{display:none}
+.pieza-check .checkmark{width:16px;height:16px;border:2px solid var(--border2);border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--accent);transition:all .15s}
+.pieza-check.checked{border-color:var(--accent);background:var(--accent-dim)}
+.pieza-check.checked .checkmark{border-color:var(--accent);background:var(--accent);color:#000}
+.pieza-check .pieza-label{font-family:var(--cond);font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text2)}
+.pieza-check.checked .pieza-label{color:var(--accent)}
+
+.firma-wrap{background:#fff;border-radius:4px;overflow:hidden;border:2px solid var(--border);cursor:crosshair;display:block;width:100%}
+.firma-actions{display:flex;gap:8px;margin-top:8px}
+
+.btn{font-family:var(--cond);font-weight:700;font-size:13px;letter-spacing:2px;text-transform:uppercase;padding:10px 20px;border:2px solid;border-radius:4px;cursor:pointer;transition:all .2s;white-space:nowrap}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#000}
+.btn-primary:hover{background:var(--accent2);border-color:var(--accent2)}
+.btn-outline{background:transparent;border-color:var(--border2);color:var(--text2)}
+.btn-outline:hover{border-color:var(--text2);color:var(--text)}
+.btn-danger{background:transparent;border-color:var(--red);color:var(--red)}
+.btn-danger:hover{background:#e74c3c22}
+.btn-blue{background:transparent;border-color:var(--blue);color:var(--blue)}
+.btn-blue:hover{background:#3498db22}
+.btn-green{background:transparent;border-color:var(--gsheets);color:var(--gsheets)}
+.btn-green:hover{background:var(--gsheets-dim)}
+.btn-sm{font-size:11px;padding:7px 14px}
+.btn-lg{font-size:15px;padding:13px 32px}
+
+.db-dual-status{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px}
+.db-status-card{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:4px;border:1px solid var(--border);background:var(--bg3);transition:border-color .3s}
+.db-status-card.bd1-active{border-color:var(--bd1);background:var(--bd1-bg)}
+.db-status-card.bd2-active{border-color:var(--bd2);background:var(--bd2-bg)}
+.db-status-card.gs-active{border-color:var(--gsheets);background:var(--gsheets-bg)}
+.db-dot{width:10px;height:10px;border-radius:50%;background:var(--text3);flex-shrink:0}
+.db-dot.loaded-bd1{background:var(--bd1);box-shadow:0 0 8px var(--bd1)}
+.db-dot.loaded-bd2{background:var(--bd2);box-shadow:0 0 8px var(--bd2)}
+.db-dot.loaded-gs{background:var(--gsheets);box-shadow:0 0 8px var(--gsheets)}
+.db-info{flex:1;min-width:0}
+.db-label{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.db-name{font-family:var(--cond);font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;margin-bottom:2px}
+.db-name.name-bd1{color:var(--bd1)}
+.db-name.name-bd2{color:var(--bd2)}
+.db-name.name-gs{color:var(--gsheets)}
+
+.info-banner{background:var(--accent-dim);border:1px solid var(--accent);border-radius:4px;padding:12px 16px;display:flex;gap:12px;align-items:flex-start;margin-bottom:16px}
+.info-banner .icon{color:var(--accent);font-size:18px;flex-shrink:0;margin-top:1px}
+.info-banner.gs-banner{background:var(--gsheets-dim);border-color:var(--gsheets)}
+.info-banner.gs-banner .icon{color:var(--gsheets)}
+
+.bd-panels{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.bd-panel-header{padding:14px 18px 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border)}
+.bd-panel-header.hdr-bd1{background:var(--bd1-bg);border:2px solid var(--bd1);border-bottom-color:var(--bd1);border-radius:6px 6px 0 0}
+.bd-panel-header.hdr-bd2{background:var(--bd2-bg);border:2px solid var(--bd2);border-bottom-color:var(--bd2);border-radius:6px 6px 0 0}
+.bd-panel-header.hdr-gs{background:var(--gsheets-bg);border:2px solid var(--gsheets);border-bottom-color:var(--gsheets);border-radius:6px 6px 0 0}
+.bd-panel-body{background:var(--surface);border:2px solid var(--border);border-top:none;border-radius:0 0 6px 6px;padding:18px}
+.bd-panel-body.body-bd1{border-color:var(--bd1)}
+.bd-panel-body.body-bd2{border-color:var(--bd2)}
+.bd-panel-body.body-gs{border-color:var(--gsheets)}
+.bd-panel-title{font-family:var(--cond);font-weight:700;font-size:13px;letter-spacing:2px;text-transform:uppercase}
+.bd-panel-title.title-bd1{color:var(--bd1)}
+.bd-panel-title.title-bd2{color:var(--bd2)}
+.bd-panel-title.title-gs{color:var(--gsheets)}
+.upload-zone{border:2px dashed var(--border2);border-radius:6px;padding:28px 20px;text-align:center;cursor:pointer;transition:all .2s;background:var(--bg3)}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--accent);background:var(--accent-dim)}
+.upload-zone.zone-bd1:hover,.upload-zone.zone-bd1.dragover{border-color:var(--bd1);background:var(--bd1-dim)}
+.upload-zone.zone-bd2:hover,.upload-zone.zone-bd2.dragover{border-color:var(--bd2);background:var(--bd2-dim)}
+.upload-zone.zone-bd1.loaded{border-color:var(--bd1);border-style:solid;background:var(--bd1-bg)}
+.upload-zone.zone-bd2.loaded{border-color:var(--bd2);border-style:solid;background:var(--bd2-bg)}
+.upload-icon{font-size:32px;margin-bottom:8px}
+.upload-text{font-family:var(--cond);font-size:14px;font-weight:600;color:var(--text2)}
+.upload-hint{font-size:11px;color:var(--text3);margin-top:4px}
+#fileInput1,#fileInput2{display:none}
+.progress-wrap{margin-top:10px;display:none}
+.progress-track{background:var(--bg2);border-radius:4px;height:6px;overflow:hidden;border:1px solid var(--border)}
+.progress-bar{height:100%;border-radius:4px;transition:width .3s;width:0%}
+.pb-bd1{background:linear-gradient(90deg,var(--bd1),var(--accent2))}
+.pb-bd2{background:linear-gradient(90deg,var(--bd2),#5dade2)}
+
+/* Sheets input panel */
+.sheets-input-wrap{display:flex;gap:8px;flex-wrap:wrap}
+.sheets-input-wrap input{flex:1;min-width:200px}
+.sheet-selector{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.sheet-chip{padding:6px 14px;border-radius:4px;border:2px solid var(--border);background:var(--bg3);color:var(--text3);font-family:var(--cond);font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.sheet-chip:hover{border-color:var(--gsheets);color:var(--gsheets)}
+.sheet-chip.active{border-color:var(--gsheets);color:var(--gsheets);background:var(--gsheets-bg)}
+
+.table-wrap{overflow-x:auto;border-radius:4px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead{background:var(--bg2);position:sticky;top:0;z-index:10}
+th{font-family:var(--cond);font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--text3);padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:9px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--surface2)}
+.badge{display:inline-block;padding:3px 8px;border-radius:3px;font-family:var(--cond);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.badge-in{background:#2ecc7122;color:var(--green);border:1px solid #2ecc7144}
+.badge-out{background:#e74c3c22;color:var(--red);border:1px solid #e74c3c44}
+.badge-costeo{background:#3498db22;color:var(--blue);border:1px solid #3498db44}
+.badge-bd1{background:var(--bd1-bg);color:var(--bd1);border:1px solid var(--bd1);font-size:10px;padding:2px 6px}
+.badge-bd2{background:var(--bd2-bg);color:var(--bd2);border:1px solid var(--bd2);font-size:10px;padding:2px 6px}
+.badge-gs{background:var(--gsheets-bg);color:var(--gsheets);border:1px solid var(--gsheets);font-size:10px;padding:2px 6px}
+.badge-int{background:var(--interno-bg);color:var(--interno);border:1px solid var(--interno);font-size:10px;padding:2px 6px}
+.badge-ext{background:var(--externo-bg);color:var(--externo);border:1px solid var(--externo);font-size:10px;padding:2px 6px}
+
+.stats-row{display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.stat-card{flex:1;min-width:100px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:14px 18px}
+.stat-val{font-family:var(--mono);font-size:28px;color:var(--accent);line-height:1}
+.stat-lbl{font-family:var(--cond);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-top:4px}
+
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+
+@media print{
+  body{background:#fff;color:#000;font-family:'Barlow',sans-serif}
+  .app-header,.tabs,.no-print{display:none!important}
+  .tab-panel{display:block!important}
+  #panelRegistros{display:block!important}
+  #panelForm,#panelDB{display:none!important}
+  .card,.externo-card{border:1px solid #ddd;background:#fff;page-break-inside:avoid}
+  .card-title{color:#111;font-weight:800!important;font-size:13px;letter-spacing:2px}
+  td{color:#000;border-color:#bbb;font-weight:700!important;font-size:12px}
+  th{color:#333;border-color:#999;font-weight:800!important;background:#f0f0f0;font-size:11px}
+  thead{background:#eeeeee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .badge-in{background:#d4f7e4!important;color:#155724!important;font-weight:800!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .badge-out{background:#f8d7da!important;color:#721c24!important;font-weight:800!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .badge-int{background:#d4edda!important;color:#155724!important;font-weight:800!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .badge-ext{background:#fff3cd!important;color:#856404!important;font-weight:800!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .badge-bd1{background:#fff8e6!important;color:#7c5c00!important;font-weight:800!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .badge-costeo{background:#d1ecf1!important;color:#0c5460!important;font-weight:800!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .btn{display:none!important}
+  .stat-val{color:#111!important;font-weight:800!important;font-size:22px}
+  .stat-lbl{color:#555!important;font-weight:700!important}
+  .stats-row{gap:8px}
+  .stat-card{border:1px solid #ccc!important;background:#fafafa!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{margin:12mm 15mm}
+}
+
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface2);border:1px solid var(--border2);border-left:4px solid var(--accent);border-radius:6px;padding:14px 20px;font-family:var(--cond);font-size:14px;font-weight:600;letter-spacing:1px;z-index:999;transform:translateX(120%);transition:transform .3s cubic-bezier(.34,1.56,.64,1);max-width:360px;line-height:1.4}
+.toast.show{transform:translateX(0)}
+.toast.success{border-left-color:var(--green)}
+.toast.error{border-left-color:var(--red)}
+.toast.warning{border-left-color:var(--orange)}
+
+.modal-backdrop{display:none;position:fixed;inset:0;background:#000a;z-index:500;align-items:center;justify-content:center}
+.modal-backdrop.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border2);border-top:3px solid var(--red);border-radius:8px;padding:28px 32px;max-width:420px;width:90%}
+.modal h3{font-family:var(--cond);font-size:18px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--red);margin-bottom:12px}
+.modal p{color:var(--text2);line-height:1.6;margin-bottom:20px}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end}
+
+@media(max-width:1000px){.bd-panels{grid-template-columns:1fr}.db-dual-status{grid-template-columns:1fr 1fr}}
+@media(max-width:900px){.grid-4{grid-template-columns:1fr 1fr}.col-span-4{grid-column:span 2}.grid-3{grid-template-columns:1fr 1fr}.col-span-3{grid-column:span 2}.db-dual-status{grid-template-columns:1fr}}
+@media(max-width:600px){.main{padding:12px}.grid-2,.grid-3,.grid-4{grid-template-columns:1fr}.col-span-2,.col-span-3,.col-span-4{grid-column:span 1}.cantidad-costeo-wrap{flex-direction:column}.cliente-selector{flex-direction:column}}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="logo">Control<span> / </span>Movimientos</div>
+  <div class="header-clock" id="clock">00:00:00</div>
+</header>
+
+<nav class="tabs">
+  <button class="tab-btn active" onclick="switchTab('form')">📋 Nuevo Registro</button>
+  <button class="tab-btn" onclick="switchTab('registros')">📊 Registros</button>
+  <button class="tab-btn" onclick="switchTab('db')">🗄️ Bases de Datos</button>
+</nav>
+
+<main class="main">
+
+<!-- ══════════ PANEL FORMULARIO ══════════ -->
+<div class="tab-panel active" id="panelForm">
+
+  <div class="db-dual-status">
+    <div class="db-status-card" id="statusCard1">
+      <div class="db-dot" id="dbDot1"></div>
+      <div class="db-info">
+        <div class="db-name name-bd1">● Base de Datos 1</div>
+        <div class="db-label" id="dbLabel1">Sin cargar</div>
+      </div>
+    </div>
+    <div class="db-status-card" id="statusCard2">
+      <div class="db-dot" id="dbDot2"></div>
+      <div class="db-info">
+        <div class="db-name name-bd2">● Base de Datos 2</div>
+        <div class="db-label" id="dbLabel2">Sin cargar</div>
+      </div>
+    </div>
+    <div class="db-status-card" id="statusCardGS">
+      <div class="db-dot" id="dbDotGS"></div>
+      <div class="db-info">
+        <div class="db-name name-gs">🟢 Google Sheets</div>
+        <div class="db-label" id="dbLabelGS">Sin conectar</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend-bar">
+    <span style="font-family:var(--cond);font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--text3)">Convenciones:</span>
+    <div class="legend-item"><div class="legend-dot edit"></div><span style="color:var(--editable-label)">Campo a diligenciar</span></div>
+    <div class="legend-item"><div class="legend-dot auto"></div><span>Automático / solo lectura</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Tipo de Movimiento</div>
+    <div class="tipo-btns">
+      <button class="tipo-btn ingreso active" id="btnIngreso" onclick="setTipo('INGRESO')">▲ Ingreso</button>
+      <button class="tipo-btn salida" id="btnSalida" onclick="setTipo('SALIDA')">▼ Salida</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Tipo de Cliente</div>
+    <div class="cliente-selector">
+      <button class="cliente-opt active-interno" id="btnInterno" onclick="setClienteTipo('INTERNO')">
+        <span class="opt-icon">🏭</span>
+        <div><div>Interno</div><span class="opt-sub">Busca en base de datos</span></div>
+      </button>
+      <button class="cliente-opt" id="btnExterno" onclick="setClienteTipo('EXTERNO')">
+        <span class="opt-icon">🌐</span>
+        <div><div>Externo</div><span class="opt-sub">Ingreso manual</span></div>
+      </button>
+    </div>
+  </div>
+
+  <!-- ══════ SECCIÓN INTERNO ══════ -->
+  <div class="seccion-interno visible" id="seccionInterno">
+
+    <div class="card">
+      <div class="card-title">Buscar Referencia en Base de Datos</div>
+      <div class="grid-4">
+        <div class="col-span-2">
+          <label class="lbl-edit">Buscar <span style="font-size:10px;letter-spacing:0;text-transform:none;color:var(--text3)" id="searchHint">— escribe código, OC, NF o nombre</span></label>
+          <div class="search-wrap">
+            <input type="text" class="field-edit" id="searchRef" placeholder="Código, OC, NF, nombre..." oninput="filterRefs()" autocomplete="off">
+            <span class="search-icon">🔍</span>
+            <div class="ref-dropdown" id="refDropdown"></div>
+          </div>
+          <div id="sourceIndicator" style="margin-top:6px;min-height:20px"></div>
+        </div>
+        <div>
+          <label>OC / Orden <span style="font-size:9px;color:var(--text3);letter-spacing:0;text-transform:none">(auto)</span></label>
+          <input type="text" id="iOC" readonly>
+        </div>
+        <div>
+          <label>NF <span style="font-size:9px;color:var(--text3);letter-spacing:0;text-transform:none">(auto)</span></label>
+          <input type="text" id="iNF" readonly>
+        </div>
+        <div>
+          <label>Referencia <span style="font-size:9px;color:var(--text3);letter-spacing:0;text-transform:none">(auto)</span></label>
+          <input type="text" id="iRef" readonly>
+        </div>
+        <div>
+          <label>Temporada <span style="font-size:9px;color:var(--text3);letter-spacing:0;text-transform:none">(auto)</span></label>
+          <input type="text" id="iTemporada" readonly>
+        </div>
+        <div class="col-span-2">
+          <label>Descripción <span style="font-size:9px;color:var(--text3);letter-spacing:0;text-transform:none">(auto)</span></label>
+          <input type="text" id="iDesc" readonly>
+        </div>
+        <div class="col-span-2">
+          <label>Clasificación <span style="font-size:9px;color:var(--text3);letter-spacing:0;text-transform:none">(auto)</span></label>
+          <input type="text" id="iClasificacion" readonly>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Datos del Movimiento</div>
+      <div class="grid-4">
+        <div>
+          <label>Fecha <span style="font-size:9px;color:var(--text3);letter-spacing:0;text-transform:none">(auto)</span></label>
+          <input type="date" id="iFecha" readonly>
+        </div>
+        <div>
+          <label>Hora <span style="font-size:9px;color:var(--text3);letter-spacing:0;text-transform:none">(auto)</span></label>
+          <input type="time" id="iHora" readonly>
+        </div>
+        <div>
+          <label class="lbl-edit">Área / Proceso</label>
+          <select class="field-edit" id="iArea">
+            <option value="">— Seleccionar —</option>
+            <option>Serigrafia</option><option>Bordado</option><option>Estampado</option>
+            <option>Corte</option><option>Confección</option><option>Terminados</option>
+            <option>Bodega</option><option>Despacho</option>
+            <option>Control de Calidad</option><option>Otro</option>
+          </select>
+        </div>
+        <div>
+          <label>Unidades <span style="font-size:9px;color:var(--text3);letter-spacing:0;text-transform:none">(auto desde BD)</span></label>
+          <div class="cantidad-costeo-wrap">
+            <input type="text" class="field-edit" id="iCantidad" placeholder="Ej: 120">
+            <label class="costeo-toggle" id="iLblCosteo">
+              <input type="checkbox" id="iCosteo">
+              <div class="ck">✓</div>
+              <span class="ck-label">Costeo</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Piezas <span style="font-size:10px;font-weight:400;letter-spacing:1px;text-transform:none;color:var(--editable-label);margin-left:4px">✏ Selecciona las que apliquen</span></div>
+      <div class="piezas-grid" id="piezasGridI"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Observaciones <span style="font-size:10px;font-weight:400;letter-spacing:1px;text-transform:none;color:var(--editable-label);margin-left:4px">✏ Opcional</span></div>
+        <textarea class="field-edit" id="iObs" rows="5" placeholder="Notas, condiciones especiales..."></textarea>
+      </div>
+      <div class="card">
+        <div class="card-title">Firma Digital <span style="font-size:10px;font-weight:400;letter-spacing:1px;text-transform:none;color:var(--editable-label);margin-left:4px">✏ Dibuja aquí</span></div>
+        <canvas id="sigCanvasI" class="firma-wrap" width="460" height="140"></canvas>
+        <div class="firma-actions no-print">
+          <button class="btn btn-outline btn-sm" onclick="clearSig('I')">🗑 Limpiar Firma</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══════ SECCIÓN EXTERNO ══════ -->
+  <div class="seccion-externo" id="seccionExterno">
+    <div class="externo-card">
+      <div class="card-title">Datos del Pedido Externo</div>
+      <div class="grid-4">
+        <div><label class="lbl-edit">OC / Orden</label><input type="text" class="field-edit" id="eOC" placeholder="Número de orden"></div>
+        <div><label class="lbl-edit">NF</label><input type="text" class="field-edit" id="eNF" placeholder="Número de factura"></div>
+        <div><label class="lbl-edit">Referencia</label><input type="text" class="field-edit" id="eRef" placeholder="Código de referencia"></div>
+        <div><label class="lbl-edit">Temporada</label><input type="text" class="field-edit" id="eTemporada" placeholder="Ej: 2025-1"></div>
+        <div class="col-span-2"><label class="lbl-edit">Descripción</label><input type="text" class="field-edit" id="eDesc" placeholder="Nombre o descripción del producto"></div>
+        <div class="col-span-2"><label class="lbl-edit">Clasificación</label><input type="text" class="field-edit" id="eClasificacion" placeholder="Clasificación del producto"></div>
+      </div>
+    </div>
+    <div class="externo-card">
+      <div class="card-title">Datos del Movimiento</div>
+      <div class="grid-4">
+        <div><label>Fecha <span style="font-size:9px;color:var(--text3);letter-spacing:0;text-transform:none">(automática)</span></label><input type="date" id="eFecha" readonly></div>
+        <div><label>Hora <span style="font-size:9px;color:var(--text3);letter-spacing:0;text-transform:none">(automática)</span></label><input type="time" id="eHora" readonly></div>
+        <div>
+          <label class="lbl-edit">Área / Proceso</label>
+          <select class="field-edit" id="eArea">
+            <option value="">— Seleccionar —</option>
+            <option>Serigrafia</option><option>Bordado</option><option>Estampado</option>
+            <option>Corte</option><option>Confección</option><option>Terminados</option>
+            <option>Bodega</option><option>Despacho</option>
+            <option>Control de Calidad</option><option>Otro</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl-edit">Unidades</label>
+          <div class="cantidad-costeo-wrap">
+            <input type="text" class="field-edit" id="eCantidad" placeholder="Ej: 120">
+            <label class="costeo-toggle" id="eLblCosteo">
+              <input type="checkbox" id="eCosteo">
+              <div class="ck">✓</div>
+              <span class="ck-label">Costeo</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="externo-card">
+      <div class="card-title">Piezas <span style="font-size:10px;font-weight:400;letter-spacing:1px;text-transform:none;color:var(--editable-label);margin-left:4px">✏ Selecciona las que apliquen</span></div>
+      <div class="piezas-grid" id="piezasGridE"></div>
+    </div>
+    <div class="grid-2">
+      <div class="externo-card">
+        <div class="card-title">Observaciones</div>
+        <textarea class="field-edit" id="eObs" rows="5" placeholder="Notas, condiciones especiales..."></textarea>
+      </div>
+      <div class="externo-card">
+        <div class="card-title">Firma Digital</div>
+        <canvas id="sigCanvasE" class="firma-wrap" width="460" height="140"></canvas>
+        <div class="firma-actions no-print">
+          <button class="btn btn-outline btn-sm" onclick="clearSig('E')">🗑 Limpiar Firma</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;justify-content:flex-end;gap:12px;padding-top:4px">
+    <button class="btn btn-outline btn-lg no-print" onclick="resetForm()">↺ Limpiar</button>
+    <button class="btn btn-primary btn-lg no-print" onclick="guardarRegistro()">✔ Guardar Registro</button>
+  </div>
+
+</div>
+
+<!-- ══════════ PANEL REGISTROS ══════════ -->
+<div class="tab-panel" id="panelRegistros">
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-val" id="statTotal">0</div><div class="stat-lbl">Total</div></div>
+    <div class="stat-card"><div class="stat-val" id="statIngresos" style="color:var(--green)">0</div><div class="stat-lbl">Ingresos</div></div>
+    <div class="stat-card"><div class="stat-val" id="statSalidas" style="color:var(--red)">0</div><div class="stat-lbl">Salidas</div></div>
+    <div class="stat-card"><div class="stat-val" id="statHoy">0</div><div class="stat-lbl">Hoy</div></div>
+    <div class="stat-card"><div class="stat-val" id="statInt" style="color:var(--interno)">0</div><div class="stat-lbl">Internos</div></div>
+    <div class="stat-card"><div class="stat-val" id="statExt" style="color:var(--externo)">0</div><div class="stat-lbl">Externos</div></div>
+  </div>
+  <div class="card no-print">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+      <div style="flex:1;min-width:180px"><label>Buscar</label><input type="text" id="filtroSearch" placeholder="Ref, OC, NF, clasificación..." oninput="renderTabla()"></div>
+      <div style="min-width:130px"><label>Tipo Mov.</label><select id="filtroTipo" onchange="renderTabla()"><option value="">Todos</option><option value="INGRESO">Ingreso</option><option value="SALIDA">Salida</option></select></div>
+      <div style="min-width:130px"><label>Cliente</label><select id="filtroCliente" onchange="renderTabla()"><option value="">Todos</option><option value="INTERNO">Interno</option><option value="EXTERNO">Externo</option></select></div>
+      <div style="min-width:120px"><label>BD Origen</label><select id="filtroBD" onchange="renderTabla()"><option value="">Todas</option><option value="BD1">BD1</option><option value="BD2">BD2</option><option value="GS_EU">Sheets EU</option><option value="GS_TEX">Sheets TEX</option></select></div>
+      <div style="min-width:140px"><label>Desde</label><input type="date" id="filtroDesde" onchange="renderTabla()"></div>
+      <div style="min-width:140px"><label>Hasta</label><input type="date" id="filtroHasta" onchange="renderTabla()"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-blue btn-sm" onclick="exportarExcel()">⬇ Excel</button>
+        <button class="btn btn-outline btn-sm" onclick="window.print()">🖨 Imprimir</button>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="padding:0;overflow:hidden">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Tipo</th><th>Cliente</th><th>Fuente</th>
+            <th>Fecha</th><th>Hora</th>
+            <th>OC</th><th>NF</th><th>Ref.</th><th>Temporada</th>
+            <th>Descripción</th><th>Clasificación</th>
+            <th>Área</th><th>Unidades</th><th>Costeo</th>
+            <th>Piezas</th><th>Obs.</th>
+            <th class="no-print">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyReg">
+          <tr><td colspan="18" style="text-align:center;padding:32px;color:var(--text3)">Sin registros aún</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PANEL BASE DE DATOS ══════════ -->
+<div class="tab-panel" id="panelDB">
+
+  <div class="info-banner">
+    <span class="icon">💡</span>
+    <div><strong>Triple fuente de datos:</strong> Carga archivos Excel/CSV en BD1 y BD2, o conecta directamente tu Google Sheets. Máx. <strong>900 MB</strong> por archivo Excel.</div>
+  </div>
+
+  <!-- Google Sheets Panel -->
+  <div>
+    <div class="bd-panel-header hdr-gs" style="border-radius:6px 6px 0 0">
+      <div style="width:14px;height:14px;border-radius:50%;background:var(--gsheets);flex-shrink:0"></div>
+      <div>
+        <div class="bd-panel-title title-gs">Google Sheets — lote_eu &amp; lote_tex</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:1px">Conecta tu hoja directamente</div>
+      </div>
+      <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+        <div style="font-family:var(--mono);font-size:12px;color:var(--gsheets)" id="countGS">0 ref.</div>
+        <div class="gsheets-dot" id="gsDot"></div>
+      </div>
+    </div>
+    <div class="bd-panel-body body-gs" style="margin-bottom:16px">
+      <div class="info-banner gs-banner" style="margin-bottom:14px">
+        <span class="icon">📋</span>
+        <div>
+          <strong>¿Cómo conectar?</strong><br>
+          1. En Google Sheets: <strong>Archivo → Compartir → Publicar en la web</strong><br>
+          2. Selecciona cada hoja (lote_eu / lote_tex) y publica como <strong>CSV</strong><br>
+          3. Copia la URL generada y pégala abajo. También puedes usar el ID de la hoja.
+        </div>
+      </div>
+
+      <!-- Opción rápida con ID -->
+      <div style="margin-bottom:12px">
+        <label class="lbl-edit" style="color:var(--gsheets)!important">ID de la hoja de Google Sheets</label>
+        <div class="sheets-input-wrap">
+          <input type="text" class="field-edit" id="gsSheetId"
+            placeholder="1JfM0ntS8wgkPHuntHGyjSyVxCMizPoB14ClcF5ai8Qs"
+            value="1JfM0ntS8wgkPHuntHGyjSyVxCMizPoB14ClcF5ai8Qs"
+            style="border-color:var(--gsheets)!important;box-shadow:0 0 0 3px var(--gsheets-dim)!important">
+          <button class="btn btn-green btn-sm" onclick="cargarGoogleSheets()">🔄 Cargar Sheets</button>
+        </div>
+        <div style="margin-top:8px;font-size:11px;color:var(--text3)">
+          ⚡ El ID ya está precargado. Si la hoja es pública o está publicada como CSV, haz clic en <strong>Cargar Sheets</strong>.
+        </div>
+        <div class="sheet-selector" style="margin-top:10px">
+          <span style="font-family:var(--cond);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--text3);align-self:center">Hojas a cargar:</span>
+          <div class="sheet-chip active" id="chipEU" onclick="toggleSheet('EU')">lote_eu</div>
+          <div class="sheet-chip active" id="chipTEX" onclick="toggleSheet('TEX')">lote_tex</div>
+        </div>
+      </div>
+
+      <!-- Estado de carga -->
+      <div id="gsStatusWrap" style="display:none;margin-bottom:10px">
+        <div style="font-family:var(--mono);font-size:11px;color:var(--gsheets)" id="gsStatusText">Cargando...</div>
+        <div class="progress-track" style="margin-top:6px"><div class="progress-bar" id="gsProgressBar" style="background:linear-gradient(90deg,var(--gsheets),#81c784);width:0%"></div></div>
+      </div>
+
+      <!-- Preview GS -->
+      <div id="previewGS" style="display:none;margin-top:12px">
+        <div style="display:flex;gap:16px;margin-bottom:8px;flex-wrap:wrap">
+          <div style="font-family:var(--mono);font-size:11px;color:var(--gsheets)" id="previewCountGS_EU">lote_eu: 0 ref.</div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--bd2)" id="previewCountGS_TEX">lote_tex: 0 ref.</div>
+        </div>
+        <div class="table-wrap" style="max-height:220px;overflow-y:auto">
+          <table><thead id="gsTHead"></thead><tbody id="gsTBody"></tbody></table>
+        </div>
+      </div>
+
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button class="btn btn-danger btn-sm" onclick="borrarGS()" id="btnBorrarGS" style="display:none">🗑 Limpiar Sheets</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="bd-panels">
+    <!-- BD1 -->
+    <div>
+      <div class="bd-panel-header hdr-bd1">
+        <div style="width:14px;height:14px;border-radius:50%;background:var(--bd1);flex-shrink:0"></div>
+        <div><div class="bd-panel-title title-bd1">Base de Datos 1</div><div style="font-size:11px;color:var(--text3);margin-top:1px">Principal</div></div>
+        <div style="margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--bd1)" id="countBD1">0 ref.</div>
+      </div>
+      <div class="bd-panel-body body-bd1">
+        <div class="upload-zone zone-bd1" id="zone1"
+             onclick="document.getElementById('fileInput1').click()"
+             ondragover="onDragOver(event,1)" ondragleave="onDragLeave(event,1)" ondrop="onDrop(event,1)">
+          <input type="file" id="fileInput1" accept=".xlsx,.xls,.csv" onchange="loadExcel(event,1)">
+          <div class="upload-icon" id="zoneIcon1">📂</div>
+          <div class="upload-text" id="zoneText1">Clic o arrastra archivo para BD1</div>
+          <div class="upload-hint">.xlsx · .xls · .csv — Máx. 900 MB</div>
+        </div>
+        <div class="progress-wrap" id="progressWrap1"><div class="progress-track"><div class="progress-bar pb-bd1" id="progressBar1"></div></div><div class="progress-label" id="progressLabel1">Procesando...</div></div>
+        <div style="margin-top:10px"><button class="btn btn-danger btn-sm" onclick="borrarBD(1)" id="btnBorrar1" style="display:none">🗑 Borrar BD1</button></div>
+        <div id="previewBD1" style="display:none;margin-top:12px">
+          <div style="font-family:var(--mono);font-size:11px;color:var(--bd1);margin-bottom:8px" id="previewCount1"></div>
+          <div class="table-wrap" style="max-height:240px;overflow-y:auto"><table><thead id="pTHead1"></thead><tbody id="pTBody1"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+    <!-- BD2 -->
+    <div>
+      <div class="bd-panel-header hdr-bd2">
+        <div style="width:14px;height:14px;border-radius:50%;background:var(--bd2);flex-shrink:0"></div>
+        <div><div class="bd-panel-title title-bd2">Base de Datos 2</div><div style="font-size:11px;color:var(--text3);margin-top:1px">Secundaria</div></div>
+        <div style="margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--bd2)" id="countBD2">0 ref.</div>
+      </div>
+      <div class="bd-panel-body body-bd2">
+        <div class="upload-zone zone-bd2" id="zone2"
+             onclick="document.getElementById('fileInput2').click()"
+             ondragover="onDragOver(event,2)" ondragleave="onDragLeave(event,2)" ondrop="onDrop(event,2)">
+          <input type="file" id="fileInput2" accept=".xlsx,.xls,.csv" onchange="loadExcel(event,2)">
+          <div class="upload-icon" id="zoneIcon2">📂</div>
+          <div class="upload-text" id="zoneText2">Clic o arrastra archivo para BD2</div>
+          <div class="upload-hint">.xlsx · .xls · .csv — Máx. 900 MB</div>
+        </div>
+        <div class="progress-wrap" id="progressWrap2"><div class="progress-track"><div class="progress-bar pb-bd2" id="progressBar2"></div></div><div class="progress-label" id="progressLabel2">Procesando...</div></div>
+        <div style="margin-top:10px"><button class="btn btn-danger btn-sm" onclick="borrarBD(2)" id="btnBorrar2" style="display:none">🗑 Borrar BD2</button></div>
+        <div id="previewBD2" style="display:none;margin-top:12px">
+          <div style="font-family:var(--mono);font-size:11px;color:var(--bd2);margin-bottom:8px" id="previewCount2"></div>
+          <div class="table-wrap" style="max-height:240px;overflow-y:auto"><table><thead id="pTHead2"></thead><tbody id="pTBody2"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</main>
+
+<div class="modal-backdrop" id="modalEliminar">
+  <div class="modal">
+    <h3>⚠ Eliminar Registro</h3>
+    <p>¿Estás seguro de eliminar este registro? Esta acción no se puede deshacer.</p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="cerrarModal()">Cancelar</button>
+      <button class="btn btn-danger" onclick="confirmarEliminar()">Sí, eliminar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// ESTADO
+// ═══════════════════════════════════════════
+let database1 = [];
+let database2 = [];
+let databaseGS_EU  = [];   // Google Sheets hoja lote_eu
+let databaseGS_TEX = [];   // Google Sheets hoja lote_tex
+let registros  = [];
+let tipoActual   = 'INGRESO';
+let clienteTipo  = 'INTERNO';
+let deleteIdx    = null;
+let sigCanvasI, sigCtxI, sigCanvasE, sigCtxE;
+let loadSheetEU  = true;
+let loadSheetTEX = true;
+
+const MAX_FILE_MB    = 900;
+const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
+const MAX_PREVIEW    = 80;
+const SHEET_ID_DEFAULT = '1JfM0ntS8wgkPHuntHGyjSyVxCMizPoB14ClcF5ai8Qs';
+
+// GID reales de las hojas (del URL compartido)
+const GID_EU  = '989067591';   // lote_eu  — gid del link
+const GID_TEX = '0';           // lote_tex — intentaremos con gid=0 y nombre
+
+const COL_MAP = {
+  oc:            ['oc','orden','order','orden de compra','o.c','o/c','po','pedido','no orden','n° orden','n.o','no. orden'],
+  nf:            ['nf','n/f','numero factura','número factura','factura','nota','num factura','nota de factura','n.f'],
+  ref:           ['ref','referencia','codigo','código','sku','art','artículo','articulo','item','cod ref','cod. ref'],
+  temporada:     ['temporada','season','temp','colección','coleccion','periodo','season'],
+  desc:          ['descripcion','descripción','nombre','description','detalle','producto','nombre producto','desc'],
+  clasificacion: ['clasificacion','clasificación','categoria','categoría','tipo','clase','division','División','class','mundo','linea','línea'],
+  cantidad:      ['cantidad','cant','qty','units','unidades','piezas total','total piezas','uds','total','unid','total unidades'],
+};
+
+const PIEZAS = ['Frente','Espalda','Manga','Cogotera','Bolsillo','Cuello','Pretina','Puño','Delantero','Trasero','Tela en Rollo','Otro'];
+
+// ═══════════════════════════════════════════
+// INICIO
+// ═══════════════════════════════════════════
+window.onload = () => {
+  initClock();
+  initCanvas('I');
+  initCanvas('E');
+  buildPiezas('I');
+  buildPiezas('E');
+  setDateTime();
+  loadFromStorage();
+  renderTabla();
+  updateStats();
+
+  ['iCosteo','eCosteo'].forEach((id, k) => {
+    document.getElementById(id).addEventListener('change', function() {
+      document.getElementById(k===0?'iLblCosteo':'eLblCosteo').classList.toggle('checked', this.checked);
+    });
+  });
+
+  // Cerrar dropdown al hacer clic fuera
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.search-wrap')) {
+      document.getElementById('refDropdown').style.display = 'none';
+    }
+  });
+};
+
+function initClock() {
+  const tick = () => document.getElementById('clock').textContent = new Date().toLocaleTimeString('es-CO');
+  tick(); setInterval(tick, 1000);
+}
+
+function setDateTime() {
+  const now   = new Date();
+  const fecha = now.toISOString().split('T')[0];
+  const hora  = now.toTimeString().slice(0,5);
+  ['iFecha','eFecha'].forEach(id => document.getElementById(id).value = fecha);
+  ['iHora','eHora'].forEach(id => document.getElementById(id).value = hora);
+}
+
+setInterval(setDateTime, 30000);
+
+function loadFromStorage() {
+  try {
+    const r = localStorage.getItem('movimientos_v5');
+    if (r) registros = JSON.parse(r);
+    const d1 = localStorage.getItem('basedatos1_v5');
+    if (d1) { database1 = JSON.parse(d1); updateDBStatus(1); restorePreview(1); }
+    const d2 = localStorage.getItem('basedatos2_v5');
+    if (d2) { database2 = JSON.parse(d2); updateDBStatus(2); restorePreview(2); }
+    const gs1 = localStorage.getItem('gsEU_v5');
+    if (gs1) { databaseGS_EU = JSON.parse(gs1); }
+    const gs2 = localStorage.getItem('gsTEX_v5');
+    if (gs2) { databaseGS_TEX = JSON.parse(gs2); }
+    if (databaseGS_EU.length || databaseGS_TEX.length) updateGSStatus();
+  } catch(e) { console.warn('Storage error', e); }
+}
+
+function saveToStorage() {
+  try { localStorage.setItem('movimientos_v5', JSON.stringify(registros)); }
+  catch(e) { toast('⚠ Almacenamiento lleno. Exporta y limpia registros.','warning'); }
+}
+
+// ═══════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════
+function switchTab(name) {
+  const names = ['form','registros','db'];
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', names[i]===name));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  const map = {form:'panelForm', registros:'panelRegistros', db:'panelDB'};
+  document.getElementById(map[name]).classList.add('active');
+  if (name === 'registros') { renderTabla(); updateStats(); }
+}
+
+// ═══════════════════════════════════════════
+// TIPO MOVIMIENTO / CLIENTE
+// ═══════════════════════════════════════════
+function setTipo(t) {
+  tipoActual = t;
+  document.getElementById('btnIngreso').classList.toggle('active', t==='INGRESO');
+  document.getElementById('btnSalida').classList.toggle('active',  t==='SALIDA');
+}
+
+function setClienteTipo(t) {
+  clienteTipo = t;
+  document.getElementById('btnInterno').className = 'cliente-opt' + (t==='INTERNO' ? ' active-interno' : '');
+  document.getElementById('btnExterno').className = 'cliente-opt' + (t==='EXTERNO' ? ' active-externo' : '');
+  document.getElementById('seccionInterno').classList.toggle('visible', t==='INTERNO');
+  document.getElementById('seccionExterno').classList.toggle('visible', t==='EXTERNO');
+}
+
+// ═══════════════════════════════════════════
+// PIEZAS
+// ═══════════════════════════════════════════
+function buildPiezas(suffix) {
+  const grid = document.getElementById('piezasGrid'+suffix);
+  PIEZAS.forEach(p => {
+    const lbl = document.createElement('label');
+    lbl.className = 'pieza-check';
+    lbl.innerHTML = `<input type="checkbox" value="${p}"><div class="checkmark">✓</div><span class="pieza-label">${p}</span>`;
+    lbl.querySelector('input').addEventListener('change', function() {
+      lbl.classList.toggle('checked', this.checked);
+    });
+    grid.appendChild(lbl);
+  });
+}
+
+function getPiezas(suffix) {
+  return [...document.querySelectorAll(`#piezasGrid${suffix} input:checked`)].map(i=>i.value).join(', ');
+}
+
+function clearPiezas(suffix) {
+  document.querySelectorAll(`#piezasGrid${suffix} input`).forEach(inp => {
+    inp.checked = false;
+    inp.closest('.pieza-check').classList.remove('checked');
+  });
+}
+
+// ═══════════════════════════════════════════
+// FIRMA
+// ═══════════════════════════════════════════
+function initCanvas(suffix) {
+  const canvas = document.getElementById('sigCanvas'+suffix);
+  const ctx    = canvas.getContext('2d');
+  ctx.strokeStyle = '#1a1a2e'; ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (suffix==='I') { sigCanvasI=canvas; sigCtxI=ctx; }
+  else              { sigCanvasE=canvas; sigCtxE=ctx; }
+  let painting = false;
+  const pos = e => {
+    const r = canvas.getBoundingClientRect();
+    const s = e.touches ? e.touches[0] : e;
+    return { x:(s.clientX-r.left)*(canvas.width/r.width), y:(s.clientY-r.top)*(canvas.height/r.height) };
+  };
+  canvas.addEventListener('mousedown',  e => { painting=true; ctx.beginPath(); const p=pos(e); ctx.moveTo(p.x,p.y); });
+  canvas.addEventListener('mousemove',  e => { if(!painting)return; const p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); });
+  canvas.addEventListener('mouseup',    () => painting=false);
+  canvas.addEventListener('mouseleave', () => painting=false);
+  canvas.addEventListener('touchstart', e => { e.preventDefault(); painting=true; ctx.beginPath(); const p=pos(e); ctx.moveTo(p.x,p.y); },{passive:false});
+  canvas.addEventListener('touchmove',  e => { e.preventDefault(); if(!painting)return; const p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); },{passive:false});
+  canvas.addEventListener('touchend',   () => painting=false);
+}
+
+function clearSig(s) {
+  const c = s==='I' ? sigCanvasI : sigCanvasE;
+  const x = s==='I' ? sigCtxI : sigCtxE;
+  x.clearRect(0,0,c.width,c.height);
+}
+
+function getSigData(s) {
+  const c = s==='I' ? sigCanvasI : sigCanvasE;
+  const b = document.createElement('canvas');
+  b.width=c.width; b.height=c.height;
+  return c.toDataURL()===b.toDataURL() ? '' : c.toDataURL();
+}
+
+// ═══════════════════════════════════════════
+// GOOGLE SHEETS INTEGRATION
+// ═══════════════════════════════════════════
+function toggleSheet(which) {
+  if (which === 'EU') {
+    loadSheetEU = !loadSheetEU;
+    document.getElementById('chipEU').classList.toggle('active', loadSheetEU);
+  } else {
+    loadSheetTEX = !loadSheetTEX;
+    document.getElementById('chipTEX').classList.toggle('active', loadSheetTEX);
+  }
+}
+
+// Construye URL CSV pública desde Google Sheets
+function buildCSVUrl(sheetId, gid) {
+  return `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
+}
+
+// También intenta por nombre de hoja
+function buildCSVUrlByName(sheetId, sheetName) {
+  return `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}`;
+}
+
+async function fetchCSV(url) {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const text = await resp.text();
+  if (text.includes('<html') || text.includes('<!DOCTYPE')) throw new Error('La hoja no es pública. Necesitas publicarla como CSV.');
+  return text;
+}
+
+function parseCSVToDB(csvText, sourceName) {
+  return new Promise((resolve) => {
+    Papa.parse(csvText, {
+      header: true,
+      skipEmptyLines: true,
+      complete: (results) => {
+        if (!results.data.length) { resolve([]); return; }
+        const headers = Object.keys(results.data[0]).map(h => h.toLowerCase().trim());
+        const find = (row, aliases) => {
+          const keys = Object.keys(row);
+          for (const a of aliases) {
+            const idx = headers.findIndex(h => h.includes(a) || a.includes(h));
+            if (idx >= 0) return (row[keys[idx]] ?? '').toString().trim();
+          }
+          return '';
+        };
+        const parsed = results.data.map(row => ({
+          oc:            find(row, COL_MAP.oc),
+          nf:            find(row, COL_MAP.nf),
+          ref:           find(row, COL_MAP.ref),
+          temporada:     find(row, COL_MAP.temporada),
+          desc:          find(row, COL_MAP.desc),
+          clasificacion: find(row, COL_MAP.clasificacion),
+          cantidad:      find(row, COL_MAP.cantidad),
+          _source:       sourceName,
+          _raw:          row,
+        })).filter(r => r.ref || r.oc || r.nf || r.desc);
+        resolve(parsed);
+      },
+      error: () => resolve([])
+    });
+  });
+}
+
+async function cargarGoogleSheets() {
+  const sheetId = document.getElementById('gsSheetId').value.trim() || SHEET_ID_DEFAULT;
+  if (!sheetId) { toast('Ingresa el ID de la hoja', 'error'); return; }
+  if (!loadSheetEU && !loadSheetTEX) { toast('Selecciona al menos una hoja', 'warning'); return; }
+
+  const statusWrap = document.getElementById('gsStatusWrap');
+  const statusText = document.getElementById('gsStatusText');
+  const pb         = document.getElementById('gsProgressBar');
+  statusWrap.style.display = 'block';
+  document.getElementById('previewGS').style.display = 'none';
+
+  const setProgress = (pct, msg) => {
+    pb.style.width = pct + '%';
+    statusText.textContent = msg;
+  };
+
+  const dot = document.getElementById('gsDot');
+  dot.className = 'gsheets-dot loading';
+
+  let totalLoaded = 0;
+  const errors = [];
+
+  // Cargar lote_eu
+  if (loadSheetEU) {
+    setProgress(10, 'Cargando lote_eu...');
+    try {
+      // Primero intenta por GID del URL compartido
+      let csvText;
+      try {
+        csvText = await fetchCSV(buildCSVUrl(sheetId, GID_EU));
+      } catch {
+        // Fallback por nombre
+        csvText = await fetchCSV(buildCSVUrlByName(sheetId, 'lote_eu'));
+      }
+      setProgress(40, 'Procesando lote_eu...');
+      databaseGS_EU = await parseCSVToDB(csvText, 'GS_EU');
+      totalLoaded += databaseGS_EU.length;
+      try { localStorage.setItem('gsEU_v5', JSON.stringify(databaseGS_EU)); } catch(e) {}
+      document.getElementById('previewCountGS_EU').textContent = `lote_eu: ${databaseGS_EU.length.toLocaleString()} ref.`;
+    } catch(e) {
+      errors.push(`lote_eu: ${e.message}`);
+      databaseGS_EU = [];
+    }
+  }
+
+  // Cargar lote_tex
+  if (loadSheetTEX) {
+    setProgress(55, 'Cargando lote_tex...');
+    try {
+      let csvText;
+      try {
+        csvText = await fetchCSV(buildCSVUrl(sheetId, '0'));
+      } catch {
+        csvText = await fetchCSV(buildCSVUrlByName(sheetId, 'lote_tex'));
+      }
+      setProgress(85, 'Procesando lote_tex...');
+      databaseGS_TEX = await parseCSVToDB(csvText, 'GS_TEX');
+      totalLoaded += databaseGS_TEX.length;
+      try { localStorage.setItem('gsTEX_v5', JSON.stringify(databaseGS_TEX)); } catch(e) {}
+      document.getElementById('previewCountGS_TEX').textContent = `lote_tex: ${databaseGS_TEX.length.toLocaleString()} ref.`;
+    } catch(e) {
+      errors.push(`lote_tex: ${e.message}`);
+      databaseGS_TEX = [];
+    }
+  }
+
+  setProgress(100, '¡Completado!');
+  setTimeout(() => { statusWrap.style.display = 'none'; }, 1500);
+
+  updateGSStatus();
+
+  if (totalLoaded > 0) {
+    document.getElementById('previewGS').style.display = 'block';
+    renderGSPreview();
+    toast(`✔ Google Sheets: ${totalLoaded.toLocaleString()} referencias cargadas`, 'success');
+  }
+
+  if (errors.length) {
+    const errMsg = errors.join(' | ');
+    toast(`⚠ Errores: ${errMsg}`, 'error');
+    console.warn('GS Errors:', errors);
+    // Si hay error por permisos, mostrar instrucción
+    if (errMsg.includes('pública') || errMsg.includes('HTTP 403') || errMsg.includes('401')) {
+      setTimeout(() => toast('👉 Ve a Archivo → Compartir → Publicar en la web → CSV', 'warning'), 3500);
+    }
+  }
+}
+
+function renderGSPreview() {
+  const combined = [...databaseGS_EU.slice(0,40), ...databaseGS_TEX.slice(0,40)];
+  const headers  = ['_source','oc','nf','ref','temporada','desc','clasificacion','cantidad'];
+  document.getElementById('gsTHead').innerHTML = '<tr>' + headers.map(h=>`<th>${h}</th>`).join('') + '</tr>';
+  document.getElementById('gsTBody').innerHTML = combined.map(r =>
+    '<tr>' + headers.map(h => {
+      const val = r[h]||'';
+      if (h === '_source') {
+        const color = val === 'GS_EU' ? 'var(--gsheets)' : 'var(--bd2)';
+        return `<td><span style="color:${color};font-family:var(--mono);font-size:11px;font-weight:700">${val}</span></td>`;
+      }
+      return `<td>${val}</td>`;
+    }).join('') + '</tr>'
+  ).join('');
+}
+
+function updateGSStatus() {
+  const total = databaseGS_EU.length + databaseGS_TEX.length;
+  const dot   = document.getElementById('gsDot');
+  const lbl   = document.getElementById('dbLabelGS');
+  const card  = document.getElementById('statusCardGS');
+  const cnt   = document.getElementById('countGS');
+  const btn   = document.getElementById('btnBorrarGS');
+
+  if (total > 0) {
+    dot.className = 'db-dot loaded-gs';
+    lbl.textContent = `EU: ${databaseGS_EU.length.toLocaleString()} · TEX: ${databaseGS_TEX.length.toLocaleString()}`;
+    card.classList.add('gs-active');
+    cnt.textContent = `${total.toLocaleString()} ref.`;
+    btn.style.display = 'inline-flex';
+    document.getElementById('previewCountGS_EU').textContent  = `lote_eu: ${databaseGS_EU.length.toLocaleString()} ref.`;
+    document.getElementById('previewCountGS_TEX').textContent = `lote_tex: ${databaseGS_TEX.length.toLocaleString()} ref.`;
+  } else {
+    dot.className = 'db-dot';
+    lbl.textContent = 'Sin conectar';
+    card.classList.remove('gs-active');
+    cnt.textContent = '0 ref.';
+    btn.style.display = 'none';
+  }
+  updateSearchHint();
+}
+
+function borrarGS() {
+  if (!confirm('¿Eliminar datos de Google Sheets?')) return;
+  databaseGS_EU = []; databaseGS_TEX = [];
+  localStorage.removeItem('gsEU_v5');
+  localStorage.removeItem('gsTEX_v5');
+  document.getElementById('previewGS').style.display = 'none';
+  updateGSStatus();
+  toast('Datos de Google Sheets eliminados', 'error');
+}
+
+function updateSearchHint() {
+  const hint = document.getElementById('searchHint');
+  const sources = [];
+  if (database1.length) sources.push('BD1');
+  if (database2.length) sources.push('BD2');
+  if (databaseGS_EU.length) sources.push('Sheets EU');
+  if (databaseGS_TEX.length) sources.push('Sheets TEX');
+  if (!sources.length) hint.textContent = '— carga al menos una base de datos';
+  else hint.textContent = `— buscando en: ${sources.join(', ')}`;
+}
+
+// ═══════════════════════════════════════════
+// BÚSQUEDA MULTI-FUENTE
+// ═══════════════════════════════════════════
+function filterRefs() {
+  const q  = document.getElementById('searchRef').value.toLowerCase().trim();
+  const dd = document.getElementById('refDropdown');
+  const allEmpty = !database1.length && !database2.length && !databaseGS_EU.length && !databaseGS_TEX.length;
+  if (!q || allEmpty) { dd.style.display='none'; return; }
+
+  const search = (db) => db.filter(r =>
+    (r.ref+r.oc+r.nf+r.desc+r.clasificacion+r.temporada).toLowerCase().includes(q)
+  ).slice(0, 8);
+
+  const m1    = search(database1);
+  const m2    = search(database2);
+  const mEU   = search(databaseGS_EU);
+  const mTEX  = search(databaseGS_TEX);
+
+  if (!m1.length && !m2.length && !mEU.length && !mTEX.length) { dd.style.display='none'; return; }
+
+  const itemHTML = (r, cssClass, label, clickFn) => `
+    <div class="ref-item ${cssClass}" onclick="${clickFn}">
+      <div class="ref-code">${r.ref||'—'} ${r.oc?'· OC: '+r.oc:''} ${r.nf?'· NF: '+r.nf:''}</div>
+      <div class="ref-name">${r.desc||''} ${r.clasificacion?'· '+r.clasificacion:''} ${r.temporada?'· T:'+r.temporada:''} ${r.cantidad?'· '+r.cantidad+' uds':''}</div>
+      <div class="ref-source">● ${label}</div>
+    </div>`;
+
+  let html = '';
+  if (m1.length) {
+    html += `<div class="ref-separator sep-bd1"><div class="sep-dot"></div>BD1 — ${m1.length} resultado${m1.length>1?'s':''}</div>`;
+    html += m1.map(r => itemHTML(r, 'from-bd1', 'BD1', `selectRef('BD1',${database1.indexOf(r)})`)).join('');
+  }
+  if (m2.length) {
+    html += `<div class="ref-separator sep-bd2"><div class="sep-dot"></div>BD2 — ${m2.length} resultado${m2.length>1?'s':''}</div>`;
+    html += m2.map(r => itemHTML(r, 'from-bd2', 'BD2', `selectRef('BD2',${database2.indexOf(r)})`)).join('');
+  }
+  if (mEU.length) {
+    html += `<div class="ref-separator sep-gs"><div class="sep-dot"></div>Sheets lote_eu — ${mEU.length} resultado${mEU.length>1?'s':''}</div>`;
+    html += mEU.map(r => itemHTML(r, 'from-gs', 'lote_eu', `selectRef('GS_EU',${databaseGS_EU.indexOf(r)})`)).join('');
+  }
+  if (mTEX.length) {
+    html += `<div class="ref-separator sep-gs"><div class="sep-dot"></div>Sheets lote_tex — ${mTEX.length} resultado${mTEX.length>1?'s':''}</div>`;
+    html += mTEX.map(r => itemHTML(r, 'from-gs', 'lote_tex', `selectRef('GS_TEX',${databaseGS_TEX.indexOf(r)})`)).join('');
+  }
+
+  dd.innerHTML = html;
+  dd.style.display = 'block';
+}
+
+function selectRef(source, idx) {
+  let r;
+  if (source === 'BD1')   r = database1[idx];
+  else if (source === 'BD2')   r = database2[idx];
+  else if (source === 'GS_EU') r = databaseGS_EU[idx];
+  else if (source === 'GS_TEX') r = databaseGS_TEX[idx];
+  if (!r) return;
+
+  document.getElementById('iOC').value            = r.oc || '';
+  document.getElementById('iNF').value            = r.nf || '';
+  document.getElementById('iRef').value           = r.ref || '';
+  document.getElementById('iTemporada').value     = r.temporada || '';
+  document.getElementById('iDesc').value          = r.desc || '';
+  document.getElementById('iClasificacion').value = r.clasificacion || '';
+  document.getElementById('searchRef').value      = `${r.ref||''}${r.desc?' — '+r.desc:''}`;
+  document.getElementById('refDropdown').style.display = 'none';
+
+  const isGS = source.startsWith('GS');
+  const chip = document.getElementById('sourceIndicator');
+  const chipClass = source === 'BD1' ? 'chip-bd1' : source === 'BD2' ? 'chip-bd2' : 'chip-gs';
+  const label = source === 'BD1' ? 'BD1' : source === 'BD2' ? 'BD2' : source === 'GS_EU' ? 'Sheets lote_eu' : 'Sheets lote_tex';
+  chip.innerHTML = `<span class="source-chip ${chipClass}"><span class="chip-dot"></span> ${label}</span>`;
+  chip.dataset.source = source;
+
+  if (r.cantidad) {
+    const ci = document.getElementById('iCantidad');
+    ci.value = r.cantidad;
+    ci.classList.add('auto-filled');
+    setTimeout(() => ci.classList.remove('auto-filled'), 1500);
+  }
+}
+
+// ═══════════════════════════════════════════
+// CARGA EXCEL / CSV LOCAL
+// ═══════════════════════════════════════════
+function onDragOver(e,n) { e.preventDefault(); document.getElementById('zone'+n).classList.add('dragover'); }
+function onDragLeave(e,n){ document.getElementById('zone'+n).classList.remove('dragover'); }
+function onDrop(e,n) {
+  e.preventDefault();
+  document.getElementById('zone'+n).classList.remove('dragover');
+  const f = e.dataTransfer.files[0];
+  if (f) processFile(f,n);
+}
+function loadExcel(e,n) {
+  const f = e.target.files[0];
+  if (f) processFile(f,n);
+  e.target.value = '';
+}
+
+function processFile(file, n) {
+  if (file.size > MAX_FILE_BYTES) {
+    toast(`❌ Archivo demasiado grande: ${(file.size/1024/1024).toFixed(1)} MB (límite ${MAX_FILE_MB} MB)`, 'error');
+    return;
+  }
+  const mb = (file.size/1024/1024).toFixed(2);
+  showProgress(n, true, `Cargando BD${n} (${mb} MB)...`, 10);
+  const reader = new FileReader();
+  reader.onprogress = e => {
+    if (e.lengthComputable) showProgress(n, true, `Leyendo BD${n}: ${Math.round((e.loaded/e.total)*60)}%`, Math.round((e.loaded/e.total)*60));
+  };
+  reader.onload = e => {
+    showProgress(n, true, 'Procesando datos...', 75);
+    setTimeout(() => {
+      try {
+        const wb  = XLSX.read(e.target.result, {type:'array', cellDates:true});
+        const ws  = wb.Sheets[wb.SheetNames[0]];
+        showProgress(n, true, 'Mapeando columnas...', 88);
+        const raw = XLSX.utils.sheet_to_json(ws, {defval:''});
+        if (!raw.length) { showProgress(n,false); toast(`BD${n}: archivo vacío`,'error'); return; }
+        const headers = Object.keys(raw[0]).map(h=>h.toString().toLowerCase().trim());
+        const find = (row, keys, aliases) => {
+          for (const a of aliases) {
+            const idx = headers.findIndex(h => h.includes(a)||a.includes(h));
+            if (idx >= 0) return (row[keys[idx]]??'').toString().trim();
+          }
+          return '';
+        };
+        const parsed = raw.map(row => {
+          const keys = Object.keys(row);
+          return {
+            oc:            find(row,keys,COL_MAP.oc),
+            nf:            find(row,keys,COL_MAP.nf),
+            ref:           find(row,keys,COL_MAP.ref),
+            temporada:     find(row,keys,COL_MAP.temporada),
+            desc:          find(row,keys,COL_MAP.desc),
+            clasificacion: find(row,keys,COL_MAP.clasificacion),
+            cantidad:      find(row,keys,COL_MAP.cantidad),
+            _source:       `BD${n}`,
+          };
+        }).filter(r => r.ref||r.oc||r.nf);
+        if (n===1) database1=parsed; else database2=parsed;
+        showProgress(n, true, 'Guardando...', 96);
+        try { localStorage.setItem(`basedatos${n}_v5`, JSON.stringify(parsed)); }
+        catch(e) { toast(`⚠ BD${n} muy grande para caché. Disponible en esta sesión.`,'warning'); }
+        showProgress(n, true, '¡Completado!', 100);
+        setTimeout(() => showProgress(n,false), 1200);
+        updateDBStatus(n);
+        renderPreview(n, raw);
+        toast(`✔ BD${n}: ${parsed.length.toLocaleString()} referencias cargadas (${mb} MB)`, 'success');
+        updateStats();
+      } catch(err) {
+        showProgress(n,false);
+        toast(`Error procesando BD${n}: `+err.message,'error');
+      }
+    }, 80);
+  };
+  reader.onerror = () => { showProgress(n,false); toast(`Error leyendo BD${n}`,'error'); };
+  reader.readAsArrayBuffer(file);
+}
+
+function showProgress(n, visible, label='', pct=0) {
+  document.getElementById('progressWrap'+n).style.display = visible ? 'block' : 'none';
+  document.getElementById('progressBar'+n).style.width = pct+'%';
+  document.getElementById('progressLabel'+n).textContent = label;
+}
+
+function updateDBStatus(n) {
+  const db = n===1 ? database1 : database2;
+  const dot  = document.getElementById('dbDot'+n);
+  const lbl  = document.getElementById('dbLabel'+n);
+  const card = document.getElementById('statusCard'+n);
+  const cnt  = document.getElementById('countBD'+n);
+  const btn  = document.getElementById('btnBorrar'+n);
+  const zone = document.getElementById('zone'+n);
+  if (db.length) {
+    dot.classList.add(n===1?'loaded-bd1':'loaded-bd2');
+    lbl.textContent = `${db.length.toLocaleString()} referencias disponibles`;
+    card.classList.add(n===1?'bd1-active':'bd2-active');
+    cnt.textContent = `${db.length.toLocaleString()} ref.`;
+    btn.style.display = 'inline-flex';
+    zone.classList.add('loaded');
+    document.getElementById('zoneIcon'+n).textContent = n===1?'🟡':'🔵';
+    document.getElementById('zoneText'+n).textContent = `BD${n} cargada — clic para reemplazar`;
+  } else {
+    dot.classList.remove('loaded-bd1','loaded-bd2');
+    lbl.textContent = 'Sin cargar';
+    card.classList.remove('bd1-active','bd2-active');
+    cnt.textContent = '0 ref.';
+    btn.style.display = 'none';
+    zone.classList.remove('loaded');
+    document.getElementById('zoneIcon'+n).textContent = '📂';
+    document.getElementById('zoneText'+n).textContent = `Clic o arrastra archivo para BD${n}`;
+  }
+  updateSearchHint();
+}
+
+function renderPreview(n, raw) {
+  const db = n===1 ? database1 : database2;
+  document.getElementById('previewBD'+n).style.display = 'block';
+  document.getElementById('previewCount'+n).textContent = `${db.length.toLocaleString()} registros procesados`;
+  const headers = raw.length ? Object.keys(raw[0]) : [];
+  document.getElementById('pTHead'+n).innerHTML = '<tr>'+headers.map(h=>`<th>${h}</th>`).join('')+'</tr>';
+  document.getElementById('pTBody'+n).innerHTML =
+    raw.slice(0,MAX_PREVIEW).map(row=>'<tr>'+headers.map(h=>`<td>${row[h]??''}</td>`).join('')+'</tr>').join('') +
+    (raw.length>MAX_PREVIEW ? `<tr><td colspan="${headers.length}" style="text-align:center;color:var(--text3);padding:8px">… y ${(raw.length-MAX_PREVIEW).toLocaleString()} filas más</td></tr>` : '');
+}
+
+function restorePreview(n) {
+  const db = n===1 ? database1 : database2;
+  if (!db.length) return;
+  document.getElementById('previewBD'+n).style.display = 'block';
+  document.getElementById('previewCount'+n).textContent = `${db.length.toLocaleString()} registros (desde caché)`;
+  const headers = ['oc','nf','ref','temporada','desc','clasificacion','cantidad'];
+  document.getElementById('pTHead'+n).innerHTML = '<tr>'+headers.map(h=>`<th>${h}</th>`).join('')+'</tr>';
+  document.getElementById('pTBody'+n).innerHTML =
+    db.slice(0,MAX_PREVIEW).map(r=>'<tr>'+headers.map(h=>`<td>${r[h]??''}</td>`).join('')+'</tr>').join('');
+}
+
+function borrarBD(n) {
+  if (!confirm(`¿Seguro que deseas eliminar la Base de Datos ${n}?`)) return;
+  if (n===1) database1=[]; else database2=[];
+  localStorage.removeItem(`basedatos${n}_v5`);
+  document.getElementById('previewBD'+n).style.display='none';
+  updateDBStatus(n);
+  toast(`Base de Datos ${n} eliminada`, 'error');
+}
+
+// ═══════════════════════════════════════════
+// GUARDAR REGISTRO
+// ═══════════════════════════════════════════
+function guardarRegistro() {
+  const es_interno = clienteTipo === 'INTERNO';
+  const p = es_interno ? 'i' : 'e';
+  const P = es_interno ? 'I' : 'E';
+  const ref   = document.getElementById(p+'Ref').value.trim();
+  const oc    = document.getElementById(p+'OC').value.trim();
+  const fecha = document.getElementById(p+'Fecha').value;
+  const area  = document.getElementById(p+'Area').value;
+  if (!ref && !oc) {
+    toast(es_interno ? 'Selecciona una referencia de la base de datos' : 'Ingresa OC o Referencia', 'error');
+    return;
+  }
+  if (!area) { toast('Selecciona el área / proceso', 'error'); return; }
+  const bdSource = es_interno ? (document.getElementById('sourceIndicator').dataset.source || '') : '';
+  const reg = {
+    id:            Date.now(),
+    tipo:          tipoActual,
+    tipoCliente:   clienteTipo,
+    bdSource,
+    fecha,
+    hora:          document.getElementById(p+'Hora').value,
+    oc,
+    nf:            document.getElementById(p+'NF').value,
+    ref,
+    temporada:     document.getElementById(p+'Temporada').value,
+    desc:          document.getElementById(p+'Desc').value,
+    clasificacion: document.getElementById(p+'Clasificacion').value,
+    area,
+    cantidad:      document.getElementById(p+'Cantidad').value,
+    costeo:        document.getElementById(p+'Costeo').checked,
+    piezas:        getPiezas(P),
+    obs:           document.getElementById(p+'Obs').value,
+    firma:         getSigData(P),
+  };
+  registros.unshift(reg);
+  saveToStorage();
+  resetForm();
+  renderTabla();
+  updateStats();
+  toast('✔ Registro guardado correctamente', 'success');
+}
+
+// ═══════════════════════════════════════════
+// RESET
+// ═══════════════════════════════════════════
+function resetForm() {
+  ['iOC','iNF','iRef','iTemporada','iDesc','iClasificacion','iCantidad','iObs','searchRef'].forEach(id =>
+    document.getElementById(id).value = '');
+  document.getElementById('iArea').value = '';
+  document.getElementById('iCosteo').checked = false;
+  document.getElementById('iLblCosteo').classList.remove('checked');
+  document.getElementById('sourceIndicator').innerHTML = '';
+  document.getElementById('sourceIndicator').dataset.source = '';
+  ['eOC','eNF','eRef','eTemporada','eDesc','eClasificacion','eCantidad','eObs'].forEach(id =>
+    document.getElementById(id).value = '');
+  document.getElementById('eArea').value = '';
+  document.getElementById('eCosteo').checked = false;
+  document.getElementById('eLblCosteo').classList.remove('checked');
+  clearPiezas('I');
+  clearPiezas('E');
+  clearSig('I');
+  clearSig('E');
+  setDateTime();
+  setTipo('INGRESO');
+}
+
+// ═══════════════════════════════════════════
+// TABLA Y FILTROS
+// ═══════════════════════════════════════════
+function getFiltered() {
+  const q     = (document.getElementById('filtroSearch')?.value||'').toLowerCase();
+  const tipo  = document.getElementById('filtroTipo')?.value||'';
+  const cli   = document.getElementById('filtroCliente')?.value||'';
+  const bd    = document.getElementById('filtroBD')?.value||'';
+  const desde = document.getElementById('filtroDesde')?.value||'';
+  const hasta = document.getElementById('filtroHasta')?.value||'';
+  return registros.filter(r => {
+    const hay = [r.ref,r.oc,r.nf,r.desc,r.clasificacion,r.temporada,r.area,r.piezas,r.obs].join(' ').toLowerCase();
+    if (q    && !hay.includes(q))      return false;
+    if (tipo && r.tipo !== tipo)       return false;
+    if (cli  && r.tipoCliente !== cli) return false;
+    if (bd   && r.bdSource !== bd)     return false;
+    if (desde && r.fecha < desde)      return false;
+    if (hasta && r.fecha > hasta)      return false;
+    return true;
+  });
+}
+
+function getBDLabel(source) {
+  if (!source) return '<span style="color:var(--text3);font-size:11px">—</span>';
+  if (source === 'BD1')    return '<span class="badge badge-bd1">BD1</span>';
+  if (source === 'BD2')    return '<span class="badge badge-bd2">BD2</span>';
+  if (source === 'GS_EU')  return '<span class="badge badge-gs">EU</span>';
+  if (source === 'GS_TEX') return '<span class="badge badge-gs">TEX</span>';
+  return `<span class="badge" style="background:var(--surface2);border:1px solid var(--border)">${source}</span>`;
+}
+
+function renderTabla() {
+  const tbody = document.getElementById('tbodyReg');
+  const list  = getFiltered();
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:32px;color:var(--text3)">No hay registros que mostrar</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map((r,i) => {
+    const realIdx  = registros.indexOf(r);
+    const cliBadge = r.tipoCliente==='INTERNO'
+      ? '<span class="badge badge-int">INT</span>'
+      : '<span class="badge badge-ext">EXT</span>';
+    return `<tr>
+      <td style="font-family:var(--mono);color:var(--text3)">${i+1}</td>
+      <td><span class="badge ${r.tipo==='INGRESO'?'badge-in':'badge-out'}">${r.tipo}</span></td>
+      <td>${cliBadge}</td>
+      <td>${getBDLabel(r.bdSource)}</td>
+      <td style="font-family:var(--mono)">${r.fecha}</td>
+      <td style="font-family:var(--mono)">${r.hora}</td>
+      <td style="font-family:var(--mono);color:var(--accent)">${r.oc||'—'}</td>
+      <td style="font-family:var(--mono);color:var(--text2)">${r.nf||'—'}</td>
+      <td style="font-weight:600">${r.ref||'—'}</td>
+      <td style="font-size:12px;color:var(--text2)">${r.temporada||'—'}</td>
+      <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.desc)}">${r.desc||'—'}</td>
+      <td style="font-size:12px;color:var(--text2)">${r.clasificacion||'—'}</td>
+      <td>${r.area||'—'}</td>
+      <td style="font-family:var(--mono)">${r.cantidad||'—'}</td>
+      <td>${r.costeo?'<span class="badge badge-costeo">✔</span>':'<span style="color:var(--text3);font-size:11px">No</span>'}</td>
+      <td style="max-width:140px;font-size:11px;color:var(--text2)">${r.piezas||'—'}</td>
+      <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--text2)" title="${esc(r.obs)}">${r.obs||'—'}</td>
+      <td class="no-print" style="white-space:nowrap;display:flex;gap:5px;padding:8px 10px">
+        <button class="btn btn-outline btn-sm" onclick="imprimirRegistro(${realIdx})">🖨</button>
+        <button class="btn btn-danger btn-sm" onclick="pedirEliminar(${realIdx})">✕</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function esc(s) { return (s||'').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+// ═══════════════════════════════════════════
+// ESTADÍSTICAS
+// ═══════════════════════════════════════════
+function updateStats() {
+  const hoy = new Date().toISOString().split('T')[0];
+  document.getElementById('statTotal').textContent    = registros.length;
+  document.getElementById('statIngresos').textContent = registros.filter(r=>r.tipo==='INGRESO').length;
+  document.getElementById('statSalidas').textContent  = registros.filter(r=>r.tipo==='SALIDA').length;
+  document.getElementById('statHoy').textContent      = registros.filter(r=>r.fecha===hoy).length;
+  document.getElementById('statInt').textContent      = registros.filter(r=>r.tipoCliente==='INTERNO').length;
+  document.getElementById('statExt').textContent      = registros.filter(r=>r.tipoCliente==='EXTERNO').length;
+}
+
+// ═══════════════════════════════════════════
+// IMPRIMIR COMPROBANTE
+// ═══════════════════════════════════════════
+function imprimirRegistro(idx) {
+  const r = registros[idx];
+  if (!r) { toast('Registro no encontrado','error'); return; }
+  const tipoColor = r.tipo==='INGRESO'?'#1a6e3a':'#8b1a1a';
+  const tipoBg    = r.tipo==='INGRESO'?'#d4f5e2':'#fad7d7';
+  const cliColor  = r.tipoCliente==='INTERNO'?'#155724':'#7c3d0b';
+  const bdLabel   = r.bdSource || '';
+  const piezasHTML = r.piezas
+    ? r.piezas.split(', ').map(p=>`<span class="tag">${p}</span>`).join('')
+    : '<em style="color:#bbb">No especificadas</em>';
+  const win = window.open('','_blank','width=860,height=740,scrollbars=yes');
+  if (!win) { toast('⚠ Activa ventanas emergentes para imprimir','warning'); return; }
+  win.document.write(`<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8">
+<title>Registro ${r.ref||r.oc} · ${r.fecha}</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:wght@400;500;600;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Barlow',sans-serif;font-size:13px;color:#111;background:#fff;padding:30px 36px}
+.header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:4px solid #1a1a2e;padding-bottom:14px;margin-bottom:22px}
+.logo{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:28px;letter-spacing:3px;color:#111;text-transform:uppercase}
+.logo span{color:#888;font-weight:300}
+.doc-title{font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:#666;margin-top:3px}
+.badges{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.chip{display:inline-block;padding:4px 12px;border-radius:3px;font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;border:2px solid}
+.tipo-chip{color:${tipoColor};border-color:${tipoColor};background:${tipoBg}}
+.cli-chip{color:${cliColor};border-color:${cliColor};background:${cliColor}18}
+.meta-box{text-align:right}
+.meta-box .meta-label{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#999}
+.meta-box .meta-val{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:800;color:#111;margin-top:1px}
+.sec{margin-bottom:20px}
+.sec-title{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#fff;background:#1a1a2e;padding:5px 12px;margin-bottom:12px;border-radius:3px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.span2{grid-column:span 2}
+.field label{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#777;display:block;margin-bottom:3px}
+.val{font-size:15px;font-weight:800;color:#111;border-bottom:2px solid #ddd;padding-bottom:5px;min-height:24px}
+.val.gold{color:#7c5c00}
+.val.mono{font-family:'Barlow Condensed',sans-serif;font-size:16px;letter-spacing:1px}
+.costeo-chip{display:inline-flex;align-items:center;gap:6px;background:${r.costeo?'#d1ecf1':'#f5f5f5'};border:2px solid ${r.costeo?'#0c5460':'#ddd'};border-radius:3px;padding:4px 12px;font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:800;color:${r.costeo?'#0c5460':'#bbb'};letter-spacing:1px;text-transform:uppercase}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{background:#f0f0f0;border:2px solid #ccc;padding:4px 12px;border-radius:3px;font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#333}
+.obs{background:#fafafa;border:2px solid #e0e0e0;border-radius:4px;padding:12px 16px;min-height:60px;font-size:14px;font-weight:700;color:#222;line-height:1.6}
+.firma-box{border:2px solid #ccc;border-radius:4px;overflow:hidden;height:110px;display:flex;align-items:center;justify-content:center;background:#fafafa}
+.firma-box img{max-height:100%;max-width:100%;object-fit:contain}
+.footer{border-top:2px solid #111;padding-top:10px;margin-top:20px;display:flex;justify-content:space-between;font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#666}
+.divider{border:none;border-top:2px solid #eee;margin:18px 0}
+@media print{body{padding:16px 20px}@page{margin:12mm 14mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<div class="header">
+  <div>
+    <div class="logo">Control<span> / </span>Movimientos</div>
+    <div class="doc-title">Comprobante de Movimiento</div>
+    <div class="badges">
+      <span class="chip tipo-chip">${r.tipo==='INGRESO'?'▲':'▼'} ${r.tipo}</span>
+      <span class="chip cli-chip">${r.tipoCliente==='INTERNO'?'🏭 Interno':'🌐 Externo'}</span>
+      ${bdLabel ? `<span class="chip" style="color:#555;border-color:#999">${bdLabel}</span>` : ''}
+    </div>
+  </div>
+  <div class="meta-box">
+    <div class="meta-label">Fecha</div><div class="meta-val">${r.fecha}</div>
+    <div style="margin-top:6px"><div class="meta-label">Hora</div><div class="meta-val">${r.hora}</div></div>
+  </div>
+</div>
+<div class="sec"><div class="sec-title">📦 Identificación del Producto</div>
+<div class="g4">
+  <div class="field"><label>OC / Orden</label><div class="val gold mono">${r.oc||'—'}</div></div>
+  <div class="field"><label>NF</label><div class="val mono">${r.nf||'—'}</div></div>
+  <div class="field"><label>Referencia</label><div class="val mono">${r.ref||'—'}</div></div>
+  <div class="field"><label>Temporada</label><div class="val mono">${r.temporada||'—'}</div></div>
+  <div class="field span2"><label>Descripción</label><div class="val">${r.desc||'—'}</div></div>
+  <div class="field span2"><label>Clasificación</label><div class="val">${r.clasificacion||'—'}</div></div>
+</div></div>
+<hr class="divider">
+<div class="sec"><div class="sec-title">⚙ Datos del Movimiento</div>
+<div class="g4">
+  <div class="field"><label>Área / Proceso</label><div class="val">${r.area||'—'}</div></div>
+  <div class="field"><label>Unidades</label><div class="val mono">${r.cantidad||'—'}</div><div style="margin-top:6px"><div class="costeo-chip">${r.costeo?'✔ Costeo aplicado':'✗ Sin costeo'}</div></div></div>
+  <div class="field"><label>Tipo Movimiento</label><div class="val">${r.tipo}</div></div>
+  <div class="field"><label>Tipo Cliente</label><div class="val">${r.tipoCliente}</div></div>
+</div></div>
+${r.piezas ? `<hr class="divider"><div class="sec"><div class="sec-title">🧩 Piezas</div><div class="tags">${piezasHTML}</div></div>` : ''}
+<hr class="divider">
+<div class="g2" style="margin-bottom:18px">
+  <div><div class="sec-title">📝 Observaciones</div><div class="obs">${r.obs||'<em style="color:#ccc;font-weight:400">Sin observaciones</em>'}</div></div>
+  <div><div class="sec-title">✍ Firma Digital</div><div class="firma-box">${r.firma?`<img src="${r.firma}" alt="Firma">`:'<span style="color:#bbb;font-size:12px;font-weight:700;font-style:italic">Sin firma</span>'}</div></div>
+</div>
+<div class="footer"><span>Generado: ${new Date().toLocaleString('es-CO')}</span><span>ID: ${r.id}${bdLabel?' · '+bdLabel:''}</span></div>
+<script>window.onload=()=>{window.print();window.onafterprint=()=>window.close()};<\/script>
+</body></html>`);
+  win.document.close();
+}
+
+// ═══════════════════════════════════════════
+// ELIMINAR
+// ═══════════════════════════════════════════
+function pedirEliminar(idx) { deleteIdx=idx; document.getElementById('modalEliminar').classList.add('open'); }
+function cerrarModal() { deleteIdx=null; document.getElementById('modalEliminar').classList.remove('open'); }
+function confirmarEliminar() {
+  if (deleteIdx===null) return;
+  registros.splice(deleteIdx,1);
+  saveToStorage(); cerrarModal(); renderTabla(); updateStats();
+  toast('Registro eliminado','error');
+}
+
+// ═══════════════════════════════════════════
+// EXPORTAR EXCEL
+// ═══════════════════════════════════════════
+function exportarExcel() {
+  const list = getFiltered();
+  if (!list.length) { toast('No hay registros para exportar','error'); return; }
+  const rows = list.map((r,i) => ({
+    '#':             i+1,
+    'Tipo Mov.':     r.tipo,
+    'Tipo Cliente':  r.tipoCliente,
+    'Fuente':        r.bdSource||'—',
+    'Fecha':         r.fecha,
+    'Hora':          r.hora,
+    'OC/Orden':      r.oc,
+    'NF':            r.nf,
+    'Referencia':    r.ref,
+    'Temporada':     r.temporada,
+    'Descripción':   r.desc,
+    'Clasificación': r.clasificacion,
+    'Área':          r.area,
+    'Unidades':      r.cantidad,
+    'Costeo':        r.costeo?'Sí':'No',
+    'Piezas':        r.piezas,
+    'Observaciones': r.obs,
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = Object.keys(rows[0]).map(k=>({wch:Math.max(k.length+2,14)}));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Movimientos');
+  XLSX.writeFile(wb, `Movimientos_${new Date().toISOString().split('T')[0]}.xlsx`);
+  toast(`✔ Exportadas ${list.length} filas a Excel`, 'success');
+}
+
+// ═══════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════
+let _toastTimer;
+function toast(msg, type='success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast show ${type}`;
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), 4800);
+}
+</script>
+</body>
+</html>
